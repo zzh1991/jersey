@@ -42,10 +42,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           const searchTerm = search.trim()
           where = {
             OR: [
-              { name: { contains: searchTerm } },
-              { club: { contains: searchTerm } },
-              { country: { contains: searchTerm } },
-              { season: { contains: searchTerm } },
+              { name: { contains: searchTerm, mode: 'insensitive' } },
+              { club: { contains: searchTerm, mode: 'insensitive' } },
+              { country: { contains: searchTerm, mode: 'insensitive' } },
+              { season: { contains: searchTerm, mode: 'insensitive' } },
             ],
           }
         }
