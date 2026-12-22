@@ -4,7 +4,7 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "postgresql"
 }
 
 model Jersey {
@@ -55,7 +55,7 @@ enum Brand {
 model JerseyImage {
   id          Int      @id @default(autoincrement())
   jerseyId    Int      @unique
-  imageData   Bytes    @db.LongBlob
+  imageData   Bytes    @db.ByteA
   contentType String   @db.VarChar(50)
   createdAt   DateTime @default(now())
 

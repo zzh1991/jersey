@@ -18,7 +18,7 @@
 - **样式**: Tailwind CSS 4
 - **动画**: Framer Motion
 - **图标**: Phosphor Icons
-- **数据库**: MySQL + Prisma
+- **数据库**: PostgreSQL + Prisma
 - **农历计算**: lunar-typescript
 
 ## 快速开始
@@ -26,7 +26,7 @@
 ### 环境要求
 - Node.js 18+
 - pnpm
-- MySQL 数据库
+- PostgreSQL 数据库
 
 ### 安装依赖
 
@@ -36,16 +36,10 @@ pnpm install
 
 ### 数据库配置
 
-在 `prisma.config.ts` 中配置数据库连接信息：
+在 `.env` 中配置数据库连接串（`prisma.config.ts` 会自动读取）：
 
-```typescript
-export const prismaConfig = {
-  host: 'your-database-host',
-  port: 3306,
-  database: 'your-database',
-  username: 'your-username',
-  password: 'your-password',
-};
+```env
+DATABASE_URL="postgresql://username:password@host:5432/database"
 ```
 
 然后执行数据库迁移：
