@@ -33,7 +33,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 }
 
-async function getImage(req: VercelRequest, res: VercelResponse, jerseyId: number) {
+async function getImage(_req: VercelRequest, res: VercelResponse, jerseyId: number) {
   const image = await prisma.jerseyImage.findUnique({
     where: { jerseyId },
   })

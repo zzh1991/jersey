@@ -34,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 }
 
-async function getJersey(req: VercelRequest, res: VercelResponse, id: number) {
+async function getJersey(_req: VercelRequest, res: VercelResponse, id: number) {
   const jersey = await prisma.jersey.findUnique({
     where: { id },
     include: {
@@ -100,7 +100,7 @@ async function updateJersey(req: VercelRequest, res: VercelResponse, id: number)
   })
 }
 
-async function deleteJersey(req: VercelRequest, res: VercelResponse, id: number) {
+async function deleteJersey(_req: VercelRequest, res: VercelResponse, id: number) {
   const existingJersey = await prisma.jersey.findUnique({
     where: { id },
   })
