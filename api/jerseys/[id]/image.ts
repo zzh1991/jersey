@@ -33,7 +33,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 }
 
-async function getImage(_req: VercelRequest, res: VercelResponse, jerseyId: number) {
+async function getImage(req: VercelRequest, res: VercelResponse, jerseyId: number) {
   const image = await prisma.jerseyImage.findUnique({
     where: { jerseyId },
   })
@@ -42,10 +42,22 @@ async function getImage(_req: VercelRequest, res: VercelResponse, jerseyId: numb
     return res.status(404).json({ error: 'Image not found' })
   }
 
-  // Set cache headers for browser caching
+  const etag = `"${image.id}"`
+  const hasVersion = typeof req.query.v === 'string' && req.query.v.length > 0
+  // Versioned URLs (?v=<imageId>) are immutable because replacing an image creates a new row/id.
+  // Cache for 1 year in both browser and Vercel Edge CDN; unversioned URLs cache for 30 days.
+  const cacheControl = hasVersion
+    ? 'public, max-age=31536000, s-maxage=31536000, immutable'
+    : 'public, max-age=2592000, s-maxage=2592000, stale-while-revalidate=86400'
+
+  res.setHeader('Cache-Control', cacheControl)
+  res.setHeader('ETag', etag)
+
+  if (req.headers['if-none-match'] === etag) {
+    return res.status(304).end()
+  }
+
   res.setHeader('Content-Type', image.contentType)
-  res.setHeader('Cache-Control', 'public, max-age=86400, immutable')
-  res.setHeader('ETag', `"${image.id}"`)
 
   // Convert base64 to buffer if needed
   let imageBuffer: Buffer

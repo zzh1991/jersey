@@ -100,7 +100,9 @@ export default function JerseyForm({ jersey, isOpen, onClose, onSubmit }: Jersey
         price: Number(jersey.price),
       })
       if (jersey.hasImage) {
-        setPreviewImage(`/api/jerseys/${jersey.id}/image`)
+        setPreviewImage(`/api/jerseys/${jersey.id}/image${jersey.imageId ? `?v=${jersey.imageId}` : ''}`)
+      } else {
+        setPreviewImage(null)
       }
     } else {
       setFormData({

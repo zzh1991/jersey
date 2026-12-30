@@ -76,7 +76,7 @@ export default memo(function JerseyCard({ jersey, onEdit, onDelete, onLike }: Je
   const [isLightboxOpen, setIsLightboxOpen] = useState(false)
 
   const imageUrl = jersey.hasImage
-    ? `/api/jerseys/${jersey.id}/image`
+    ? `/api/jerseys/${jersey.id}/image${jersey.imageId ? `?v=${jersey.imageId}` : ''}`
     : null
 
   const handleEdit = useCallback(() => {

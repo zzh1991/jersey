@@ -53,6 +53,7 @@ async function getJersey(_req: VercelRequest, res: VercelResponse, id: number) {
   return res.status(200).json({
     ...jersey,
     hasImage: !!jersey.image,
+    imageId: jersey.image?.id ?? null,
     image: undefined,
   })
 }
@@ -96,6 +97,7 @@ async function updateJersey(req: VercelRequest, res: VercelResponse, id: number)
   return res.status(200).json({
     ...jersey,
     hasImage: !!jersey.image,
+    imageId: jersey.image?.id ?? null,
     image: undefined,
   })
 }

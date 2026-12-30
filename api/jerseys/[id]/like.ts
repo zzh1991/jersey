@@ -50,6 +50,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({
       ...jersey,
       hasImage: !!jersey.image,
+      imageId: jersey.image?.id ?? null,
       image: undefined,
     })
   } catch (error) {

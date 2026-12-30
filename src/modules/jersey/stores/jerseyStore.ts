@@ -209,9 +209,11 @@ export const useJerseyStore = create<JerseyState>((set, get) => ({
 
       if (!response.ok) throw new Error('Failed to upload image')
 
+      const uploaded = await response.json()
+
       set({
         jerseys: get().jerseys.map(j =>
-          j.id === id ? { ...j, hasImage: true } : j
+          j.id === id ? { ...j, hasImage: true, imageId: uploaded.id ?? null } : j
         )
       })
     } catch (error) {

@@ -58,6 +58,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json(jerseys.map(j => ({
           ...j,
           hasImage: j.image !== null,
+          imageId: j.image?.id ?? null,
           image: undefined,
         })))
       case 'POST':
@@ -77,7 +78,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             price: data.price || 0,
           },
         })
-        return res.status(201).json({ ...jersey, hasImage: false })
+        return res.status(201).json({ ...jersey, hasImage: false, imageId: null })
       default:
         return res.status(405).json({ error: 'Method not allowed' })
     }
@@ -103,6 +104,7 @@ async function handleJerseyById(req: VercelRequest, res: VercelResponse, id: str
         return res.status(200).json({
           ...jersey,
           hasImage: jersey.image !== null,
+          imageId: jersey.image?.id ?? null,
           image: undefined,
         })
       case 'PUT':
@@ -122,8 +124,14 @@ async function handleJerseyById(req: VercelRequest, res: VercelResponse, id: str
             season: data.season,
             price: data.price,
           },
+          include: { image: { select: { id: true } } },
         })
-        return res.status(200).json({ ...updated, hasImage: false })
+        return res.status(200).json({
+          ...updated,
+          hasImage: updated.image !== null,
+          imageId: updated.image?.id ?? null,
+          image: undefined,
+        })
       case 'DELETE':
         await prisma.jersey.delete({ where: { id: jerseyId } })
         return res.status(204).end()

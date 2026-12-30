@@ -23,6 +23,7 @@ export interface Jersey {
 
 export interface JerseyWithImage extends Jersey {
   hasImage: boolean
+  imageId?: number | null
 }
 
 export interface JerseyImage {
