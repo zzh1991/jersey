@@ -1,5 +1,6 @@
-import { memo, useCallback, useEffect, useRef } from 'react'
-import { motion, AnimatePresence, useSpring, useTransform, useReducedMotion } from 'framer-motion'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { motion, AnimatePresence, useSpring, useReducedMotion } from 'framer-motion'
 import { MagnifyingGlassPlus, MagnifyingGlassMinus, X } from '@phosphor-icons/react'
 import { cn } from '@/shared/lib/utils'
 
@@ -17,57 +18,55 @@ const springConfig = {
   damping: 30,
 }
 
-const backdropVariants = {
-  hidden: { opacity: 0 },
-  visible: { opacity: 1 },
-  exit: { opacity: 0, transition: { duration: 0.2, ease: 'easeOut' as const } },
-}
-
-const controlsVariants = {
-  hidden: { opacity: 0, y: 20 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: { delay: 0.15, ...springConfig },
-  },
-  exit: {
-    opacity: 0,
-    y: 10,
-    transition: { duration: 0.15, ease: 'easeOut' as const },
-  },
-}
+const exitEase = [0.23, 1, 0.32, 1] as const
 
 export default memo(function ImageLightbox({ src, isOpen, onClose, alt = '' }: ImageLightboxProps) {
-  const controlsRef = useRef<HTMLDivElement>(null)
-  const imageRef = useRef<HTMLImageElement>(null)
+  const lightboxRef = useRef<HTMLDivElement>(null)
   const reduced = useReducedMotion()
 
-  // Use refs for scale to avoid re-renders
+  // Keep a ref for wheel/keyboard handlers and state for UI display
   const scaleRef = useRef(1)
+  const [scale, setScale] = useState(1)
 
-  // Spring-based scale for smooth transitions
+  // Spring-based scale for smooth zoom transitions
   const springScale = useSpring(1, springConfig)
-  const displayScale = useTransform(springScale, (s) => s)
+
+  const updateScale = useCallback((nextScale: number) => {
+    const clamped = Math.max(0.5, Math.min(3, Math.round(nextScale * 100) / 100))
+    scaleRef.current = clamped
+    setScale(clamped)
+    springScale.set(clamped)
+  }, [springScale])
 
   const handleClose = useCallback(() => {
-    springScale.set(1)
-    scaleRef.current = 1
     onClose()
-  }, [onClose, springScale])
+  }, [onClose])
 
-  const handleZoomIn = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation()
-    const newScale = Math.min(scaleRef.current + 0.5, 3)
-    scaleRef.current = newScale
-    springScale.set(newScale)
+  const handleExitComplete = useCallback(() => {
+    scaleRef.current = 1
+    setScale(1)
+    springScale.jump(1)
   }, [springScale])
 
-  const handleZoomOut = useCallback((e: React.MouseEvent) => {
+  const handleBackdropClick = useCallback((e: React.MouseEvent) => {
     e.stopPropagation()
-    const newScale = Math.max(scaleRef.current - 0.5, 0.5)
-    scaleRef.current = newScale
-    springScale.set(newScale)
-  }, [springScale])
+    handleClose()
+  }, [handleClose])
+
+  const handleCloseButtonClick = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation()
+    handleClose()
+  }, [handleClose])
+
+  const handleZoomIn = useCallback((e?: React.MouseEvent) => {
+    e?.stopPropagation()
+    updateScale(scaleRef.current + 0.5)
+  }, [updateScale])
+
+  const handleZoomOut = useCallback((e?: React.MouseEvent) => {
+    e?.stopPropagation()
+    updateScale(scaleRef.current - 0.5)
+  }, [updateScale])
 
   // Update scale from keyboard shortcuts
   useEffect(() => {
@@ -80,10 +79,10 @@ export default memo(function ImageLightbox({ src, isOpen, onClose, alt = '' }: I
           break
         case '+':
         case '=':
-          handleZoomIn({ stopPropagation: () => {} } as React.MouseEvent)
+          handleZoomIn()
           break
         case '-':
-          handleZoomOut({ stopPropagation: () => {} } as React.MouseEvent)
+          handleZoomOut()
           break
       }
     }
@@ -91,22 +90,6 @@ export default memo(function ImageLightbox({ src, isOpen, onClose, alt = '' }: I
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [isOpen, handleClose, handleZoomIn, handleZoomOut])
-
-  // Global click handler for reliable close
-  useEffect(() => {
-    if (!isOpen) return
-
-    const handleGlobalClick = (e: MouseEvent) => {
-      const target = e.target as Node
-      if (controlsRef.current?.contains(target)) {
-        return
-      }
-      handleClose()
-    }
-
-    document.addEventListener('click', handleGlobalClick, true)
-    return () => document.removeEventListener('click', handleGlobalClick, true)
-  }, [isOpen, handleClose])
 
   // Lock body scroll when open
   useEffect(() => {
@@ -121,42 +104,32 @@ export default memo(function ImageLightbox({ src, isOpen, onClose, alt = '' }: I
   // Wheel zoom support
   useEffect(() => {
     if (!isOpen) return
+    const lightboxEl = lightboxRef.current
+    if (!lightboxEl) return
 
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault()
       const delta = e.deltaY > 0 ? -0.25 : 0.25
-      const newScale = Math.max(0.5, Math.min(3, scaleRef.current + delta))
-      scaleRef.current = newScale
-      springScale.set(newScale)
+      updateScale(scaleRef.current + delta)
     }
 
-    const lightboxEl = document.querySelector('[data-lightbox]')
-    if (lightboxEl) {
-      lightboxEl.addEventListener('wheel', handleWheel as EventListener, { passive: false })
-      return () => lightboxEl.removeEventListener('wheel', handleWheel as EventListener)
-    }
-  }, [isOpen, springScale])
+    lightboxEl.addEventListener('wheel', handleWheel, { passive: false })
+    return () => lightboxEl.removeEventListener('wheel', handleWheel)
+  }, [isOpen, updateScale])
 
-  // Reset scale when closed
-  useEffect(() => {
-    if (!isOpen) {
-      scaleRef.current = 1
-      springScale.set(1)
-    }
-  }, [isOpen, springScale])
+  if (typeof document === 'undefined') return null
 
-  return (
-    <AnimatePresence>
+  return createPortal(
+    <AnimatePresence onExitComplete={handleExitComplete}>
       {isOpen && (
         <motion.div
+          ref={lightboxRef}
           data-lightbox
-          variants={backdropVariants}
-          initial="hidden"
-          animate="visible"
-          exit="hidden"
-          transition={{ duration: reduced ? 0.01 : 0.25 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1, transition: { duration: reduced ? 0.01 : 0.2, ease: exitEase } }}
+          exit={{ opacity: 0, transition: { duration: reduced ? 0.01 : 0.16, ease: exitEase } }}
           className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95"
-          onClick={handleClose}
+          onClick={handleBackdropClick}
         >
           {/* Subtle grid pattern for depth */}
           <div
@@ -169,11 +142,16 @@ export default memo(function ImageLightbox({ src, isOpen, onClose, alt = '' }: I
 
           {/* Close button - top right */}
           <motion.button
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.12 } }}
-            transition={{ delay: 0.1, ...springConfig }}
-            onClick={handleClose}
+            type="button"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+            animate={reduced ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+            exit={
+              reduced
+                ? { opacity: 0, transition: { duration: 0.01 } }
+                : { opacity: 0, scale: 0.85, transition: { duration: 0.12, ease: exitEase } }
+            }
+            transition={reduced ? { duration: 0.01 } : { delay: 0.08, ...springConfig }}
+            onClick={handleCloseButtonClick}
             className="absolute top-4 right-4 z-[110] p-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white/80 hover:text-white transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -181,20 +159,27 @@ export default memo(function ImageLightbox({ src, isOpen, onClose, alt = '' }: I
 
           {/* Zoom controls */}
           <motion.div
-            ref={controlsRef}
-            variants={controlsVariants}
-            initial="hidden"
-            animate="visible"
-            exit="hidden"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 16 }}
+            animate={
+              reduced
+                ? { opacity: 1, transition: { duration: 0.01 } }
+                : { opacity: 1, y: 0, transition: { delay: 0.1, ...springConfig } }
+            }
+            exit={
+              reduced
+                ? { opacity: 0, transition: { duration: 0.01 } }
+                : { opacity: 0, y: 8, transition: { duration: 0.12, ease: exitEase } }
+            }
             className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[110] flex items-center gap-1 p-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/10"
             onClick={e => e.stopPropagation()}
           >
             <button
+              type="button"
               onClick={handleZoomOut}
-              disabled={scaleRef.current <= 0.5}
+              disabled={scale <= 0.5}
               className={cn(
                 'p-2.5 sm:p-2 rounded-full transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] cursor-pointer',
-                scaleRef.current <= 0.5
+                scale <= 0.5
                   ? 'text-white/30 cursor-not-allowed'
                   : 'text-white/80 hover:text-white hover:bg-white/10 active:scale-95'
               )}
@@ -202,14 +187,15 @@ export default memo(function ImageLightbox({ src, isOpen, onClose, alt = '' }: I
               <MagnifyingGlassMinus className="w-5 h-5" />
             </button>
             <span className="text-xs sm:text-sm text-white/80 min-w-[50px] sm:min-w-[60px] text-center font-mono">
-              {Math.round(scaleRef.current * 100)}%
+              {Math.round(scale * 100)}%
             </span>
             <button
+              type="button"
               onClick={handleZoomIn}
-              disabled={scaleRef.current >= 3}
+              disabled={scale >= 3}
               className={cn(
                 'p-2.5 sm:p-2 rounded-full transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] cursor-pointer',
-                scaleRef.current >= 3
+                scale >= 3
                   ? 'text-white/30 cursor-not-allowed'
                   : 'text-white/80 hover:text-white hover:bg-white/10 active:scale-95'
               )}
@@ -218,8 +204,19 @@ export default memo(function ImageLightbox({ src, isOpen, onClose, alt = '' }: I
             </button>
           </motion.div>
 
-          {/* Image container with overflow hidden for smooth scaling */}
+          {/* Image container handles enter/exit animation separately from zoom scale */}
           <motion.div
+            initial={reduced ? { opacity: 0 } : { scale: 0.88, opacity: 0, y: 16 }}
+            animate={
+              reduced
+                ? { opacity: 1, transition: { duration: 0.01 } }
+                : { scale: 1, opacity: 1, y: 0, transition: springConfig }
+            }
+            exit={
+              reduced
+                ? { opacity: 0, transition: { duration: 0.01 } }
+                : { scale: 0.94, opacity: 0, y: 10, transition: { duration: 0.15, ease: exitEase } }
+            }
             className="relative flex items-center justify-center"
             onClick={e => e.stopPropagation()}
             style={{
@@ -229,35 +226,30 @@ export default memo(function ImageLightbox({ src, isOpen, onClose, alt = '' }: I
             }}
           >
             <motion.img
-              ref={imageRef}
-              initial={reduced ? { opacity: 0 } : { scale: 0.8, opacity: 0, y: 20 }}
-              animate={reduced ? { opacity: 1 } : { scale: 1, opacity: 1, y: 0 }}
-              exit={reduced ? { opacity: 0 } : { scale: 0.9, opacity: 0, y: 15 }}
               src={src}
               alt={alt}
               style={{
-                scale: displayScale,
+                scale: springScale,
                 maxHeight: '80dvh',
                 maxWidth: '95vw',
               }}
               className="object-contain select-none"
               draggable={false}
-              transition={springConfig}
             />
           </motion.div>
 
           {/* Hint */}
           <motion.div
             initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.1 } }}
-            transition={{ delay: 0.3 }}
+            animate={{ opacity: 1, transition: { delay: reduced ? 0 : 0.25, duration: reduced ? 0.01 : 0.2 } }}
+            exit={{ opacity: 0, transition: { duration: reduced ? 0.01 : 0.1 } }}
             className="fixed bottom-20 sm:bottom-22 left-1/2 -translate-x-1/2 text-xs text-white/40 z-[110] pointer-events-none"
           >
             点击背景或按 ESC 关闭 - 滚轮缩放
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   )
 })

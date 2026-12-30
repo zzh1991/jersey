@@ -201,8 +201,10 @@ export default function JerseyForm({ jersey, isOpen, onClose, onSubmit }: Jersey
     onClose()
   }, [onClose])
 
-  const handlePreviewClick = useCallback(() => {
+  const handlePreviewClick = useCallback((e: React.MouseEvent) => {
     if (previewImage) {
+      e.preventDefault()
+      e.stopPropagation()
       setIsLightboxOpen(true)
     }
   }, [previewImage])
@@ -212,7 +214,8 @@ export default function JerseyForm({ jersey, isOpen, onClose, onSubmit }: Jersey
   }, [])
 
   return (
-    <Dialog open={isOpen} onOpenChange={handleClose}>
+    <>
+      <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
@@ -475,6 +478,7 @@ export default function JerseyForm({ jersey, isOpen, onClose, onSubmit }: Jersey
           </div>
         </form>
       </DialogContent>
+      </Dialog>
 
       {/* Image Lightbox - Outside Dialog to avoid event conflicts */}
       <ImageLightbox
@@ -483,6 +487,6 @@ export default function JerseyForm({ jersey, isOpen, onClose, onSubmit }: Jersey
         onClose={handleLightboxClose}
         alt="球衣预览"
       />
-    </Dialog>
+    </>
   )
 }

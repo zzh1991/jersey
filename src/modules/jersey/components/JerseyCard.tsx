@@ -111,7 +111,7 @@ export default memo(function JerseyCard({ jersey, onEdit, onDelete, onLike }: Je
         'bg-[#141416] border border-white/[0.06]',
         'transition-[border-color,box-shadow,transform] duration-150 ease-[var(--ease-out)]',
         'hover:border-white/[0.12] hover:shadow-xl',
-        'active:scale-[0.98] sm:active:scale-100'
+        'max-sm:active:scale-[0.98]'
       )}
     >
       {/* Image Section */}
